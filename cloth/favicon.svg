@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- A sheet hanging from two pins -->
+  <rect width="32" height="32" rx="6" fill="#0e1117" />
+  <g fill="none" stroke="#7cc4f0" stroke-width="2">
+    <path d="M6 7 Q16 13 26 7 L24 25 Q16 29 8 25 Z" />
+    <path d="M7 16 Q16 21 25 16" />
+    <path d="M13 10 V27 M19 10 V27" />
+  </g>
+  <circle cx="6" cy="7" r="2.5" fill="#ffffff" />
+  <circle cx="26" cy="7" r="2.5" fill="#ffffff" />
+</svg>

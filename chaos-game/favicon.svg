@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The triangle that appears out of the random dots -->
+  <rect width="32" height="32" rx="6" fill="#0e1117" />
+  <path d="M16 4 L10 15 H22 Z" fill="#f5c84c" />
+  <path d="M10 16 L4 27 H16 Z" fill="#ec7a74" />
+  <path d="M22 16 L16 27 H28 Z" fill="#80b3e8" />
+</svg>

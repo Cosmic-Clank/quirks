@@ -4,6 +4,18 @@
 <meta charset="utf-8">
 <title>Pixel engine lab</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Drive 33 cars and bikes, look inside the running engine, and change almost any part. The sound comes out of the simulated exhaust.">
+<meta name="theme-color" content="#d9cdb0">
+<link rel="icon" href="favicon.svg">
+<!-- The card you see when someone shares the link -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Pixel engine lab">
+<meta property="og:description" content="Drive 33 cars and bikes, look inside the running engine, and change almost any part. The sound comes out of the simulated exhaust.">
+<meta property="og:url" content="https://quirks-gamma.vercel.app/pixel-engine-lab/">
+<meta property="og:image" content="https://quirks-gamma.vercel.app/pixel-engine-lab/preview.webp">
+<meta property="og:image:width" content="1100">
+<meta property="og:image:height" content="688">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -37,7 +49,8 @@
     <div class="sw"><canvas id="c-shift" role="img" aria-label="Gear lever. Keys: 1 to 9, N, R, E up, Q down"></canvas></div>
     <div id="dials"><canvas id="c-dials" role="img" aria-label="Rev counter and speedometer"></canvas></div>
     <div class="chk"><label><input type="checkbox" id="o-assist"> Clutch help</label><label><input type="checkbox" id="o-auto"> Auto shifting</label><label><input type="checkbox" id="o-tc"> Anti-wheelspin</label><label><input type="checkbox" id="o-damage"> Can break</label><label><input type="checkbox" id="o-calm"> No shaking</label><label title="How much gas the W key gives. Keys , and . change it. F always gives full gas.">W key gas <select id="o-gaskey"></select></label></div>
-    <div class="keys"><b>W</b> gas &nbsp;<b>F</b> floor it<br><b>S</b> brake &nbsp;<b>Shift</b> clutch<br><b>1-9 N R</b> gears<br><b>E</b> up &nbsp;<b>Q</b> down<br><b>I</b> key &nbsp;<b>T</b> slow-mo</div>
+    <div class="keys" id="keys"><b>W</b> gas &nbsp;<b>F</b> floor it<br><b>S</b> brake &nbsp;<b>Shift</b> clutch<br><b>1-9 N R</b> gears<br><b>E</b> up &nbsp;<b>Q</b> down<br><b>I</b> key &nbsp;<b>T</b> slow-mo</div>
+    <div class="keys" id="padkeys" hidden></div>
   </div>
 </footer>
 <!-- The order matters: each file uses things from the ones above it. The physics in sim/ is
@@ -51,6 +64,9 @@
 <script src="ui/roadview.js"></script>
 <script src="ui/cockpit.js"></script>
 <script src="ui/audio.js"></script>
+<script src="ui/dualsense.js"></script>
+<script src="ui/controller.js"></script>
+<script src="ui/controllerview.js"></script>
 <script src="ui/app.js"></script>
 </body>
 </html>

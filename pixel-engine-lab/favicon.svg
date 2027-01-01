@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- A piston in its cylinder, just after the bang -->
+  <g shape-rendering="crispEdges">
+    <rect width="32" height="32" fill="#241f3a" />
+    <rect x="4" y="4" width="24" height="4" fill="#d9cdb0" />
+    <rect x="4" y="4" width="4" height="22" fill="#d9cdb0" />
+    <rect x="24" y="4" width="4" height="22" fill="#d9cdb0" />
+    <rect x="8" y="8" width="16" height="6" fill="#f0782c" />
+    <rect x="12" y="8" width="8" height="4" fill="#f7b23b" />
+    <rect x="8" y="14" width="16" height="8" fill="#6f7896" />
+    <rect x="8" y="16" width="16" height="2" fill="#14121f" />
+    <rect x="14" y="22" width="4" height="10" fill="#fdf6e3" />
+  </g>
+</svg>
