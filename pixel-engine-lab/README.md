@@ -124,7 +124,7 @@ These are the numbers `node check.js` prints. It also drives every engine with e
 
 The test launches the way magazines do, with the revs up first. Published times often come from a prepared drag strip with sticky tyres, and some leave out the first 30 cm. That is probably part of why the powerful rear-wheel-drive cars are slower here. Tyre grip is set from typical braking distances.
 
-`check.js` also checks the laws of physics for every engine: all the energy in the fuel is accounted for (99.5 to 100%), as much gas comes out of the tailpipe as went in (minus what leaks past the rings), and the tyres never push harder than their grip.
+`check.js` also checks the laws of physics for every engine: all the energy in the fuel is accounted for (99.4 to 100%), as much gas comes out of the tailpipe as went in (minus what leaks past the rings), and the tyres never push harder than their grip.
 
 The other four (V12 grand tourer, radial hot rod, drag car, thumper) are invented.
 

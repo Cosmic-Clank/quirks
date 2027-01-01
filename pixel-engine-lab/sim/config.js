@@ -1108,7 +1108,6 @@
 			hint: "Slope of the road. Try a hill start." },
 	]);
 
-	ES.cloneCfg = c => JSON.parse(JSON.stringify(c));
 
 	// Fill in missing settings and nudge impossible combinations into possible ones.
 	ES.fixCfg = function (c) {

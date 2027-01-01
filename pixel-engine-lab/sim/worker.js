@@ -25,7 +25,6 @@ importScripts("config.js", "engine.js", "driveline.js", "sound.js");
 	let load = 0; // share of one processor core the physics needs
 	const previous = [0, 0]; // the last two sound samples (left, right), to blend in slow motion
 	const current = [0, 0];
-	let paused = false;
 	const remembered = {}; // options that have to survive a change of engine
 	const inputs = { pedal: 0, brake: 0, clutch: 0 };
 
@@ -68,7 +67,6 @@ importScripts("config.js", "engine.js", "driveline.js", "sound.js");
 			driveline.wheelSpeed = oldDriveline.carSpeed / cfg.tyreR;
 			driveline.outputSpeed = driveline.wheelSpeed * cfg.final;
 			driveline.distance = oldDriveline.distance;
-			driveline.hold = oldDriveline.hold;
 			const gear = Math.min(oldDriveline.gear, driveline.gearCount);
 			if (driveline.manual) {
 				if (oldDriveline.manual) {
@@ -152,13 +150,6 @@ importScripts("config.js", "engine.js", "driveline.js", "sound.js");
 	// Fill two lists with the next samples of sound. In slow motion, every simulated step
 	// is stretched over several samples, blending from one to the next.
 	function fill(left, right, count) {
-		if (paused) {
-			for (let i = 0; i < count; i++) {
-				left[i] = previous[0] *= 0.999;
-				right[i] = previous[1] *= 0.999;
-			}
-			return;
-		}
 		if (scale >= 0.999) {
 			for (let i = 0; i < count; i++) {
 				one();
@@ -234,7 +225,6 @@ importScripts("config.js", "engine.js", "driveline.js", "sound.js");
 			T: Array.from(engine.temp),
 			sparkAdvance: Array.from(engine.sparkAdvance),
 			residualShare: Array.from(engine.residualShare),
-			lean: 0,
 			misfires: engine.misfires | 0,
 			peakPressure: Array.from(engine.peakPressure),
 			meanPressure: Array.from(engine.meanPressure),
@@ -415,7 +405,7 @@ importScripts("config.js", "engine.js", "driveline.js", "sound.js");
 	//   gear   pick a gear, or up/down   key    ignition on or off
 	//   start  starter motor             opt    clutch help, auto shifting, ...
 	//   mic    where to listen from      mix    volume of each sound source
-	//   scale  speed of time             pause  stop time
+	//   scale  speed of time
 	//   live   a setting that can change without rebuilding the car
 	//   dyno   measure a power curve     snap   send data for the next picture
 	//   port   a direct line to the audio thread, which asks for sound itself
@@ -471,9 +461,6 @@ importScripts("config.js", "engine.js", "driveline.js", "sound.js");
 				if ("tc" in m) {
 					driveline.tractionControl = m.tc;
 				}
-				if ("hold" in m) {
-					driveline.hold = m.hold ? 1 : 0;
-				}
 				if ("noDamage" in m) {
 					engine.noDamage = m.noDamage;
 					remembered.noDamage = m.noDamage;
@@ -487,9 +474,6 @@ importScripts("config.js", "engine.js", "driveline.js", "sound.js");
 				break;
 			case "scale":
 				scale = m.v;
-				break;
-			case "pause":
-				paused = m.v;
 				break;
 			case "live":
 				Object.assign(cfg, m.v);

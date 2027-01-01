@@ -483,9 +483,7 @@
 				blowby: 0,
 				blower: 0,
 			};
-			this.gasTorque = 0;
 			this.netTorque = 0;
-			this.dragTorque = 0;
 			this.gasTorqueAvg = 0;
 			this.outputTorqueAvg = 0;
 			this.peakPressureAvg = 0;
@@ -1238,7 +1236,6 @@
 						0.00135e5 * pistonSpeed * pistonSpeed) *
 				cfg.fric *
 				coldOil;
-			this.frictionPressure = frictionPressure;
 			this.frictionTorque =
 				(frictionPressure * this.airPerTurn) / TAU + 1.5 + 900 * this.displacement; // plus alternator and water pump
 		}
@@ -1619,9 +1616,9 @@
 					const pipePressure2 = P0 + 2 * wave;
 					if (pipePressure2 > pressure) {
 						// air comes in
-						const dragTorque = (this.freshAirTemp || T0) + 5;
+						const freshTemp = (this.freshAirTemp || T0) + 5;
 						const backflow = this.backflowMass[i];
-						const airTemp = backflow > 0 ? this.backflowTemp[i] : dragTorque;
+						const airTemp = backflow > 0 ? this.backflowTemp[i] : freshTemp;
 						intakeFlow = flowFromPipe(
 							pipePressure2,
 							pipe2.impedance,
@@ -2012,8 +2009,8 @@
 			const speed = this.speed;
 			// --- turning forces
 			const direction = clamp(speed / 2, -1, 1);
-			let freshTemp = this.frictionTorque * direction;
-			this.energy.fric += freshTemp * speed * dt;
+			let dragTorque = this.frictionTorque * direction;
+			this.energy.fric += dragTorque * speed * dt;
 			let starterTorqueNow = 0;
 			if (this.starter && !this.blown) {
 				const freeSpeed = 29;
@@ -2033,15 +2030,13 @@
 				this.blowerTorque = strength.torque || 0;
 			}
 			if (this.blown) {
-				freshTemp += this.frictionTorque * 12 * direction + 60 * direction;
+				dragTorque += this.frictionTorque * 12 * direction + 60 * direction;
 			}
-			this.gasTorque = gasTorque;
-			this.netTorque = gasTorque + inertiaTorque - freshTemp - this.blowerTorque + starterTorqueNow;
-			this.dragTorque = freshTemp;
+			this.netTorque = gasTorque + inertiaTorque - dragTorque - this.blowerTorque + starterTorqueNow;
 			const smoothing = 0.0006;
 			this.gasTorqueAvg += (gasTorque - this.gasTorqueAvg) * smoothing;
 			this.outputTorqueAvg +=
-				(gasTorque + inertiaTorque - freshTemp - this.blowerTorque - this.outputTorqueAvg) *
+				(gasTorque + inertiaTorque - dragTorque - this.blowerTorque - this.outputTorqueAvg) *
 				smoothing;
 		}
 

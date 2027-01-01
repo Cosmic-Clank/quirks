@@ -76,7 +76,6 @@
 			this.pumpTorque = 0;
 			this.turbineTorque = 0;
 			this.fluidRatio = 0;
-			this.hold = 0;
 			this.count = 0;
 			this.shaftTorque = 0;
 			this.tyreForce = 0;
@@ -975,11 +974,7 @@
 			const movingMass = mass + this.freeWheelInertia / (tyreRadius * tyreRadius);
 			let newCarSpeed = v + (carForce / movingMass) * dt;
 			const stop =
-				((cfg.crr * weight +
-					this.brake * cfg.mu * (weight - drivenLoad) * 0.95 +
-					(this.hold ? weight : 0)) /
-					movingMass) *
-				dt;
+				((cfg.crr * weight + this.brake * cfg.mu * (weight - drivenLoad) * 0.95) / movingMass) * dt;
 			newCarSpeed =
 				newCarSpeed > stop ? newCarSpeed - stop : newCarSpeed < -stop ? newCarSpeed + stop : 0;
 			const accelerationNow = (newCarSpeed - v) / dt;

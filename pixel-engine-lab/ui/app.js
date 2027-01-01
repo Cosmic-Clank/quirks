@@ -98,7 +98,7 @@
 	const fromTouch = { gas: 0, brake: 0, clutch: 0 };
 	const fromGamepad = { gas: 0, brake: 0, clutch: 0 };
 	const options = Object.assign(
-		{ assist: true, auto: true, tc: true, damage: true, hold: false, calm: reduced, gasKey: 0.4 },
+		{ assist: true, auto: true, tc: true, damage: true, calm: reduced, gasKey: 0.4 },
 		store.get("opts", {}),
 	);
 	if (!(options.gasKey >= 0.1 && options.gasKey <= 1)) {
