@@ -5,12 +5,17 @@
 //   an opening makes, so this is real physics.
 // - intake: the same, at the air inlet.
 // - engine block: pressure jumps in the cylinders, and valves landing, ring the metal.
+// - starter: its gear teeth, brushes and the clack of its solenoid, see starter.js.
 // - turbo, gears, tyres, wind: simple rules, driven by the simulated speeds and forces.
 (function (root) {
 	"use strict";
 	const ES = (root.ES = root.ES || {});
 	const TAU = Math.PI * 2;
 	const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+	// How loud the starter is next to the rest of the engine. Chosen by hand, not physics.
+	const STARTER_LOUDNESS = 0.035;
+	const STARTER_CLACK = 0.06;
+
 	// Lets low notes through and muffles high ones ("low-pass filter").
 	class LP {
 		constructor(fc, fs) {
@@ -176,9 +181,12 @@
 					(0.25 + engine.rpm / 7000) *
 					(engine.sampleCount % 2 ? 1 : -1);
 			this.ck = engine.click;
-			let ringing = knocks * 0.05;
+			// The starter is bolted to the block, so its clacks ring the same metal.
+			const starter = engine.starterMotor;
+			const clack = starter.knock * STARTER_CLACK;
+			let ringing = knocks * 0.05 + starter.noise(random) * STARTER_LOUDNESS;
 			for (const mode of this.modes) {
-				ringing += mode.p(knocks);
+				ringing += mode.p(knocks + clack);
 			}
 			const block = filters.blk.p(ringing * 2.2) * gains[2] * user.block * this.kD;
 			this.bv = (this.bv || 0) + (engine.soundDumpValve - (this.bv || 0)) * 0.5;

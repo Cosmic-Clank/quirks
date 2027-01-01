@@ -6,6 +6,7 @@
 // On the way out the sound passes through a few stages:
 //   input -> dry -----------> compressor -> volume -> speakers
 //         -> echo -> wet ---/           \-> analyser (for the Sound window)
+// With a PlayStation 5 controller on a cable, it can also come out of the controller.
 (function () {
 	"use strict";
 	const SAMPLE_RATE = 48000;
@@ -17,6 +18,9 @@
 		tunnel: { seconds: 3.2, echo: 0.42, treble: 3200 },
 	};
 
+	// The speaker in a controller is tiny. Deep notes only make it rattle, so leave them out (Hz).
+	const CONTROLLER_LOWEST = 180;
+
 	class AudioOut {
 		constructor(worker) {
 			this.worker = worker;
@@ -24,6 +28,7 @@
 			this.vol = 0.8;
 			this.room = "open";
 			this.mode = "none"; // "speaker" or "basic", once started
+			this.place = "computer"; // or "controller", or "both"
 		}
 
 		// Browsers only allow sound after a click or key press, so this is called then.
@@ -81,7 +86,81 @@
 			this.wet.connect(this.compressor);
 			this.compressor.connect(this.analyser);
 			this.compressor.connect(this.output);
-			this.output.connect(ctx.destination);
+			this.computer = ctx.createGain();
+			this.output.connect(this.computer);
+			this.computer.connect(ctx.destination);
+		}
+
+		// Can this browser send sound to a speaker of our choice?
+		static get canChoosePlace() {
+			return "setSinkId" in HTMLMediaElement.prototype && !!navigator.mediaDevices;
+		}
+
+		// Find the controller among the speakers. Browsers only tell a page which speakers
+		// there are after you allow the microphone. We don't need it, so it is switched off
+		// again at once.
+		async findController() {
+			const look = async () => {
+				const devices = await navigator.mediaDevices.enumerateDevices();
+				return devices.find(
+					d =>
+						d.kind === "audiooutput" &&
+						!["default", "communications"].includes(d.deviceId) &&
+						/054c|dualsense|wireless controller/i.test(d.label) &&
+						!/xbox/i.test(d.label),
+				);
+			};
+			const found = await look();
+			if (found) {
+				return found;
+			}
+			const microphone = await navigator.mediaDevices.getUserMedia({ audio: true });
+			microphone.getTracks().forEach(track => track.stop());
+			return look();
+		}
+
+		// place is "computer", "controller" or "both". Needs start() first. Returns false if the
+		// controller's speaker isn't there.
+		async playFrom(place) {
+			if (place !== "computer" && !(await this.connectController())) {
+				return false;
+			}
+			this.place = place;
+			this.computer.gain.value = place === "controller" ? 0 : 1;
+			if (this.controller) {
+				if (place === "computer") {
+					this.controller.pause();
+				} else {
+					await this.controller.play();
+				}
+			}
+			return true;
+		}
+
+		async connectController() {
+			const device = await this.findController();
+			if (!device) {
+				return false;
+			}
+			if (!this.controller) {
+				const ctx = this.ctx;
+				// There is one speaker, so mix left and right together.
+				const mono = ctx.createGain();
+				mono.channelCount = 1;
+				mono.channelCountMode = "explicit";
+				const noBass = ctx.createBiquadFilter();
+				noBass.type = "highpass";
+				noBass.frequency.value = CONTROLLER_LOWEST;
+				// Our sound can only go to one place, so a second player takes a copy of it.
+				const copy = ctx.createMediaStreamDestination();
+				this.output.connect(mono);
+				mono.connect(noBass);
+				noBass.connect(copy);
+				this.controller = new Audio();
+				this.controller.srcObject = copy.stream;
+			}
+			await this.controller.setSinkId(device.deviceId);
+			return true;
 		}
 
 		// Try the good way. Returns false if this browser can't do it.

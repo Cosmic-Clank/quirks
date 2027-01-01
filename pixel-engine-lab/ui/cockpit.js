@@ -116,7 +116,7 @@
 				screen.textC(
 					gearX + 15,
 					44,
-					auto ? { dct: "DUAL", auto: "AUTO", cvt: "CVT" }[cfg.box] : "GEAR",
+					auto ? { robot: "ROBOT", dct: "DUAL", auto: "AUTO", cvt: "CVT" }[cfg.box] : "GEAR",
 					COLOR.taupe,
 				);
 			}

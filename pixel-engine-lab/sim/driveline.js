@@ -16,6 +16,8 @@
 	const RPM = 9.5493;
 	const G = 9.81;
 	const AIR_DENSITY = 1.184; // kg per m³ at 25°C, the same air the engine breathes
+	const BRAKE_STRENGTH = 1.2; // at full pedal, compared with the most the tyres can hold
+	const ANTI_LOCK_SPEED = 6; // how fast the anti-lock eases off and comes back, per second
 	class Driveline {
 		constructor(cfg, fs, engine) {
 			this.cfg = cfg;
@@ -52,6 +54,7 @@
 			this.shaftDamping = 75 * scale;
 			this.freePlay = (cfg.lash * Math.PI) / 360;
 			this.clutch = 0;
+			this.antiLock = 1; // 1: full brakes, less: easing off because a wheel slides
 			this.brake = 0;
 			this.assist = true;
 			this.auto = true;
@@ -108,6 +111,7 @@
 				this.gear = this.wantedGear = this.activeGear = 1;
 			}
 			this.helperGrip = cfg.clutchNm;
+			this.synchroPush = 1; // how hard the lever is pushed, compared with a hand
 			this.tractionControl = true;
 			this.tractionCut = 0;
 		}
@@ -116,7 +120,7 @@
 		// teeth costs about 1%. Rear axles turn the drive around a corner with sliding teeth,
 		// which costs more, and all-wheel drive has more gears and shafts to turn.
 		gearLoss() {
-			const box = { manual: 0.02, dogbox: 0.02, dct: 0.02, auto: 0.03, cvt: 0.1 }[this.type];
+			const box = { manual: 0.02, dogbox: 0.02, robot: 0.02, dct: 0.02, auto: 0.03, cvt: 0.1 }[this.type];
 			const direct = Math.abs(this.ratioOf(this.gear) - 1) < 0.01; // straight through, no teeth
 			const axle = { rwd: 0.035, fwd: 0.015, awd: 0.05 }[this.cfg.drive];
 			return (direct ? 0.005 : box) + axle;
@@ -126,8 +130,15 @@
 			return gear === 0 ? 0 : gear < 0 ? -this.ratios[0] * 0.95 : this.ratios[gear - 1];
 		}
 
+		// You work the clutch and the lever.
 		get manual() {
 			return this.type === "manual" || this.type === "dogbox";
+		}
+
+		// One clutch and one set of gears. The automated manual ("robot") is built just like a
+		// manual, but a computer works the clutch and the lever.
+		get hasOneClutch() {
+			return this.manual || this.type === "robot";
 		}
 
 		// Ask for a gear: -1 is reverse, 0 is neutral, then 1, 2, 3...
@@ -249,6 +260,10 @@
 				this.wheelspin() > 0.2
 					? this.rpmFromRoad(this.activeGear || 1)
 					: this.outputSpeed * this.ratioOf(this.activeGear || 1) * RPM;
+			if (this.type === "robot") {
+				this.controlRobot(pedal, rpm, geared, shiftRpm, lowRpm, dt);
+				return;
+			}
 			if (this.wantedGear === 0) {
 				this.gripA = 0;
 				this.gripB = 0;
@@ -342,35 +357,7 @@
 					}
 				} else if (this.gear !== 0) {
 					const gap = Math.abs(engine.speed - geared) * RPM;
-					if (
-						(geared * RPM < this.launchRpm * 0.8 && gap > 90) ||
-						(rpm < cfg.idle * 0.97 && pedal < 0.05)
-					) {
-						let launchGrip = this.launchForce(rpm, pedal);
-						if (rpm < cfg.idle * 0.88) {
-							launchGrip = 0;
-						}
-						this.helperGrip += clamp(
-							Math.min(fullGrip, launchGrip) - this.helperGrip,
-							(-fullGrip * dt) / 0.03,
-							(fullGrip * dt) / 0.15,
-						);
-					} else {
-						this.helperGrip = Math.min(
-							fullGrip,
-							this.helperGrip + (fullGrip * dt) / (gap > 250 ? 0.2 : 0.05),
-						);
-					}
-					if (geared * RPM < cfg.idle * 1.25 && pedal < 0.02) {
-						this.helperGrip = Math.max(0, this.helperGrip - (fullGrip * dt) / 0.025);
-					}
-					if (
-						(rpm < cfg.idle * 0.6 && pedal > 0) ||
-						(engine.starter && !engine.running) ||
-						(rpm < cfg.idle * 0.75 && pedal < 0.02)
-					) {
-						this.helperGrip = 0;
-					}
+					this.closeClutch(pedal, rpm, geared, fullGrip, gap > 250 ? 0.2 : 0.05, dt);
 				} else {
 					this.helperGrip = Math.min(fullGrip, this.helperGrip + (fullGrip * dt) / 0.1);
 				}
@@ -386,6 +373,134 @@
 				}
 			}
 			return liftGas;
+		}
+
+		// In gear: let the clutch slip to pull away, otherwise close it, and open it before the
+		// engine stalls. closeTime: seconds from open to fully closed.
+		closeClutch(pedal, rpm, geared, fullGrip, closeTime, dt) {
+			const cfg = this.cfg;
+			const engine = this.engine;
+			const gap = Math.abs(engine.speed - geared) * RPM;
+			if (
+				(geared * RPM < this.launchRpm * 0.8 && gap > 90) ||
+				(rpm < cfg.idle * 0.97 && pedal < 0.05)
+			) {
+				let launchGrip = this.launchForce(rpm, pedal);
+				if (rpm < cfg.idle * 0.88) {
+					launchGrip = 0;
+				}
+				this.helperGrip += clamp(
+					Math.min(fullGrip, launchGrip) - this.helperGrip,
+					(-fullGrip * dt) / 0.03,
+					(fullGrip * dt) / 0.15,
+				);
+			} else {
+				this.helperGrip = Math.min(fullGrip, this.helperGrip + (fullGrip * dt) / closeTime);
+			}
+			if (geared * RPM < cfg.idle * 1.25 && pedal < 0.02) {
+				this.helperGrip = Math.max(0, this.helperGrip - (fullGrip * dt) / 0.025);
+			}
+			if (
+				(rpm < cfg.idle * 0.6 && pedal > 0) ||
+				(engine.starter && !engine.running) ||
+				(rpm < cfg.idle * 0.75 && pedal < 0.02)
+			) {
+				this.helperGrip = 0;
+			}
+		}
+
+		// The automated manual. For a shift, the computer does what a racing driver would do,
+		// only faster: cut the engine, open the clutch, pull out the old gear, wait until the
+		// synchros have matched the speeds, push in the new one, and close the clutch.
+		//
+		// The famous kick is not added here. When the clutch closes, the engine still spins too
+		// fast for the new gear. Slowing it down throws its swing at the wheels, and the quicker
+		// the clutch closes, the harder that hits.
+		controlRobot(pedal, rpm, geared, shiftRpm, lowRpm, dt) {
+			const cfg = this.cfg;
+			const engine = this.engine;
+			const fade = clamp(1.25 - (this.clutchTemp - 300) / 1100, 0.35, 1);
+			const fullGrip = cfg.clutchNm * fade;
+			// It only hurries when you do.
+			const shiftTime = (cfg.shiftMs / 1000) * (2.5 - 1.5 * this.pedal);
+			// To be quicker, the hydraulics have to push harder on the synchros.
+			this.synchroPush = clamp(0.2 / shiftTime, 1, 4);
+
+			// Which gear should be in?
+			if (this.wantedGear <= 0) {
+				// Reverse only goes in when the car (almost) stands still.
+				const tooFast = this.wantedGear < 0 && this.gear >= 0 && Math.abs(this.carSpeed) > 2;
+				this.activeGear = tooFast ? 0 : this.wantedGear;
+				this.shiftTime = -1;
+			} else if (this.activeGear <= 0) {
+				let gear = 1;
+				while (
+					gear < this.gearCount &&
+					this.outputSpeed * this.ratios[gear - 1] * RPM > shiftRpm * 0.8
+				) {
+					gear++;
+				}
+				this.activeGear = this.wantedGear = gear;
+			}
+			this.chooseGear(this.pedal, rpm, geared, shiftRpm, lowRpm, dt);
+			const shifting = this.shiftTime >= 0;
+			const target = shifting ? this.shiftTo : this.activeGear;
+			const targetSpeed = Math.abs(this.outputSpeed * this.ratioOf(target)); // of the engine
+
+			if (this.gear !== target) {
+				// open the clutch, then move the gears
+				this.helperGrip = Math.max(0, this.helperGrip - (fullGrip * dt) / (shiftTime * 0.3));
+				this.syncRatio = 0;
+				if (this.gear !== 0) {
+					if (Math.abs(this.clutchTorque) < 0.1 * this.peakTorqueGuess || this.helperGrip === 0) {
+						this.gear = 0;
+					}
+				} else if (this.helperGrip < 0.1 * fullGrip) {
+					const speedGap = this.inputSpeed - this.outputSpeed * this.ratioOf(target);
+					this.syncRatio = this.ratioOf(target);
+					if (Math.abs(speedGap) < 2.5) {
+						this.mate(speedGap, target);
+					}
+				}
+			} else if (target !== 0) {
+				const standing = Math.abs(this.carSpeed) < 1 && this.brake > 0.1;
+				const revving = shifting && this.shiftTo < this.shiftFrom && rpm < targetSpeed * RPM - 150;
+				if (standing) {
+					// foot on the brake: keep the clutch open, and hold the revs ready for a launch
+					this.helperGrip = 0;
+					pedal = rpm < this.launchRpm ? pedal : 0;
+				} else if (!revving || this.shiftTime > 0.6) {
+					this.closeClutch(pedal, rpm, targetSpeed, fullGrip, shiftTime * 0.6, dt);
+				}
+			} else {
+				this.helperGrip = 0;
+			}
+
+			if (shifting) {
+				this.shiftTime += dt;
+				const gap = (engine.speed - targetSpeed) * RPM;
+				if (this.shiftTo > this.shiftFrom) {
+					// Shifting up: no power until the revs have come down.
+					if (gap > 150) {
+						engine.cutTimer = Math.max(engine.cutTimer, 0.002);
+					}
+				} else if (gap < -60) {
+					// Shifting down: a blip on the gas, so the revs fit the lower gear.
+					pedal = Math.max(pedal, clamp(-gap / 700, 0.2, 1));
+				}
+				const closed = this.helperGrip > 0.95 * fullGrip || this.helperGrip === 0;
+				if (this.gear === target && ((closed && Math.abs(gap) < 200) || this.shiftTime > 1.5)) {
+					this.activeGear = target;
+					this.shiftTime = -1;
+					this.shiftCooldown = 0.35;
+				}
+			}
+			this.throttle += (pedal - this.throttle) * 0.05;
+			this.clutchGrip = this.helperGrip;
+			this.clutchPedalShown =
+				this.clutchGrip >= fullGrip * 0.98
+					? 0
+					: 0.78 - 0.5 * Math.sqrt(clamp(this.clutchGrip / fullGrip, 0, 1));
 		}
 
 		// Slide out of one gear and into the next. Gears can only lock together when both
@@ -695,10 +810,10 @@
 			return pedal > 0.15 || geared > this.cfg.redline * 0.45 ? gear + 1 : gear - 1;
 		}
 
-		mate(speedGap) {
-			const ratio = this.ratioOf(this.wantedGear);
+		mate(speedGap, gear = this.wantedGear) {
+			const ratio = this.ratioOf(gear);
 			this.inputSpeed = this.outputSpeed * ratio;
-			this.gear = this.wantedGear;
+			this.gear = gear;
 			this.syncRatio = 0;
 			this.syncHold = 0.02;
 			this.clunk += Math.min(1, Math.abs(speedGap) / 40 + 0.12);
@@ -750,7 +865,7 @@
 			const engineInertia = engine.turningInertia;
 			const engineTorque = engine.netTorque;
 			const speedBefore = engine.speed;
-			if (this.manual) {
+			if (this.hasOneClutch) {
 				const r = this.ratioOf(this.gear);
 				if (this.gear !== 0) {
 					const gearboxInertia = this.outputInertia + this.inputInertia * r * r;
@@ -785,7 +900,7 @@
 						synchroTorque =
 							((this.inputSpeed - s * this.outputSpeed) / dt + T / inputInertia) /
 							(1 / inputInertia + (s * s) / this.outputInertia);
-						const synchroGrip = 38 + 0.09 * cfg.clutchNm;
+						const synchroGrip = (38 + 0.09 * cfg.clutchNm) * this.synchroPush;
 						synchroTorque = clamp(synchroTorque, -synchroGrip, synchroGrip);
 						this.outputSpeed += ((s * synchroTorque - loadTorque) / this.outputInertia) * dt;
 					} else {
@@ -946,13 +1061,13 @@
 			const tyreForce = clamp(gripLimit * gripCurve + 300 * stretchRate, -gripLimit, gripLimit);
 			this.tyreForce = tyreForce;
 			this.tyreSlip = tyreSlip;
-			// brakes on the driven wheels
-			this.antiLock = clamp(
-				(this.antiLock == null ? 1 : this.antiLock) + (tyreSlip < -0.13 && v > 1.5 ? -40 : 12) * dt,
-				0.02,
-				1,
-			);
-			const brakeTorque = this.brake * cfg.mu * drivenLoad * tyreRadius * 1.0 * this.antiLock;
+			// Brakes on the driven wheels. Pressed all the way, they are stronger than the grip of
+			// the tyres, as in a real car. So the anti-lock has to step in: when a wheel starts to
+			// slide it eases the brake off, and when the tyre grips again it brings it back.
+			const slides = tyreSlip < -0.13 && v > 1.5;
+			this.antiLock = clamp(this.antiLock + (slides ? -ANTI_LOCK_SPEED : ANTI_LOCK_SPEED) * dt, 0.02, 1);
+			const brakeTorque =
+				this.brake * BRAKE_STRENGTH * cfg.mu * drivenLoad * tyreRadius * this.antiLock;
 			const wheelTorque = wheelSideTorque - tyreForce * tyreRadius;
 			const brakeStep = (brakeTorque / this.wheelInertia) * dt;
 			let newWheelSpeed = this.wheelSpeed + (wheelTorque / this.wheelInertia) * dt;

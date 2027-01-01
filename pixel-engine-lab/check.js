@@ -13,11 +13,12 @@
 const { spawn } = require("child_process");
 const os = require("os");
 const ES = require("./sim/config.js");
+require("./sim/starter.js");
 require("./sim/engine.js");
 require("./sim/driveline.js");
 
 const RATE = 48000; // steps per second
-const GEARBOXES = ["manual", "dogbox", "dct", "auto", "cvt"];
+const GEARBOXES = ["manual", "dogbox", "robot", "dct", "auto", "cvt"];
 const ONE_BAR = 1e5;
 
 // Average twist and power at one engine speed, with the gas floored.

@@ -304,6 +304,45 @@ input[type="range"]::-moz-range-thumb {
 	grid-column: span 5;
 	height: 340px;
 }
+/* Only there while a controller is connected. */
+#w-pad {
+	grid-column: 1/-1;
+	height: 400px;
+	display: none;
+}
+.has-pad #w-pad {
+	display: flex;
+}
+.padset {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 20px;
+	padding: 7px 10px;
+	background: var(--case);
+	font-size: 18px;
+}
+.padset label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.padset input {
+	width: 130px;
+}
+.padset p {
+	margin: 0;
+}
+/* The list of buttons, for screens too narrow to draw it next to the controller. */
+.padhelp {
+	display: none;
+	flex-wrap: wrap;
+	gap: 2px 14px;
+	width: 100%;
+}
+.padset [hidden] {
+	display: none;
+}
 .win.max {
 	grid-column: 1/-1 !important;
 	height: calc(100vh - var(--dash) - 90px) !important;
@@ -565,6 +604,9 @@ input[type="range"]::-moz-range-thumb {
 	color: #4b4136;
 	white-space: nowrap;
 }
+.keys[hidden] {
+	display: none;
+}
 .keys b {
 	color: var(--ink);
 }
@@ -680,6 +722,14 @@ input[type="range"]::-moz-range-thumb {
 		margin-right: 400px;
 	}
 }
+@media (max-width: 1200px) {
+	#w-pad {
+		height: 440px;
+	}
+	.padhelp {
+		display: flex;
+	}
+}
 @media (max-width: 1100px) {
 	.win,
 	#w-engine,
@@ -709,6 +759,9 @@ input[type="range"]::-moz-range-thumb {
 }
 /* Phones: one window per row, smaller text, and a dashboard that leaves room for them. */
 @media (max-width: 760px) {
+	#w-pad {
+		height: 540px;
+	}
 	:root {
 		--dash: 276px;
 	}

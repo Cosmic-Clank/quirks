@@ -13,6 +13,9 @@
 	const mod = (a, b) => ((a % b) + b) % b;
 	const STROKES = ["BANG", "BLOW", "SUCK", "SQUEEZE"];
 	const STROKE_COLORS = [COLOR.amber, COLOR.clay, COLOR.sky, COLOR.magenta];
+	const SPECKS_PER_SECOND = 2.5; // how often the fastest specks cross a port
+	const SLOWEST_SPECKS = 2; // m/s, slower gas counts as standing still
+
 	class EngineView {
 		constructor(pix) {
 			this.p = pix;
@@ -21,6 +24,8 @@
 			this.labels = true;
 			this.hits = [];
 			this.t = 0;
+			this.lastDrawn = 0;
+			this.specksMoved = {}; // how far the specks in each port have come, 0 to 1
 			this.sh = [0, 0];
 		}
 
@@ -120,6 +125,9 @@
 			const width = screen.W;
 			const height = screen.H;
 			this.t++;
+			const now = performance.now() / 1000;
+			this.dt = Math.min(0.1, now - this.lastDrawn);
+			this.lastDrawn = now;
 			screen.clear(COLOR.night);
 			for (let y = 0; y < height; y += 8) {
 				for (let x = ((y / 8) & 1) * 4; x < width; x += 8) {
@@ -429,21 +437,27 @@
 			port(exhaustX, -intakeSide, exhaustHalf, (x, y) =>
 				dither(x, y) < 0.55 ? heatColor(exhaustTemp, x, y) : 21,
 			);
-			// moving specks show which way the gas goes
-			const specks = (w, sd, open, dir, col) => {
-				if (open < 0.3) {
+			// Moving specks show which way the gas goes: gasSpeed is how fast it really leaves the
+			// cylinder here, in m/s. That is far too quick to see, so they are slowed down, but
+			// faster gas still means faster specks. No flow, no specks.
+			const specks = (name, w, sd, gasSpeed, col) => {
+				if (Math.abs(gasSpeed) < SLOWEST_SPECKS || state.gasIsStill) {
 					return;
 				}
+				const key = name + index;
+				const pace = (SPECKS_PER_SECOND * gasSpeed) / (Math.abs(gasSpeed) + 15);
+				this.specksMoved[key] = mod((this.specksMoved[key] || 0) + pace * this.dt, 1);
 				for (let k = 0; k < 5; k++) {
-					const u = mod(k / 5 + this.t * 0.035 * dir, 1);
-					const t = u;
+					const t = mod(k / 5 + this.specksMoved[key], 1);
 					const pd = seat + 0.28 * bore * Math.min(1, t * 2);
 					const pw = w + (sd * (half + wall * 2) - w) * Math.max(0, t * 1.6 - 0.6);
 					screen.px(X(pd, pw), Y(pd, pw), col);
 				}
 			};
-			specks(intakeX, intakeSide, intakeLift, -1, COLOR.cream);
-			specks(exhaustX, -intakeSide, exhaustLift, 1, COLOR.yellow);
+			const speedIn = this.at(state.intakeSpeedMap, index, phase) || 0;
+			const speedOut = this.at(state.exhaustSpeedMap, index, phase) || 0;
+			specks("in", intakeX, intakeSide, -speedIn, COLOR.cream);
+			specks("out", exhaustX, -intakeSide, speedOut, COLOR.yellow);
 			const camBase = deck + 0.92 * bore;
 			const valve = (w, dv, l, col, k) => {
 				const d = seat - l * 1.25;

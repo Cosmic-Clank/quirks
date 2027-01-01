@@ -28,6 +28,13 @@
 	const DEG = Math.PI / 180; // multiply degrees by this to get radians
 	const AFR = { otto: 14.6, diesel: 14.5 }; // kg of air needed to burn 1 kg of fuel
 
+	// When the crank starts turning, the engine computer doesn't know where it is. It needs about
+	// one turn to find the gap in a toothed wheel, and another to tell the strokes apart. Only
+	// then can it light the fuel. Old engines need about as long to fill up with fuel and air.
+	const SYNC_ANGLE = 2 * TAU;
+
+	const BLOWER_INLET_VOLUME = 2e-3; // m³ between the throttle and the supercharger
+
 	// Hot gas takes more energy to warm further: CVA + CVB * temperature, per kg and degree.
 	// uOf turns a temperature into energy per kg, and Tof goes back.
 	const CVA = 680;
@@ -282,6 +289,13 @@
 	// opening = area of the gap / sqrt(R * temperature). Both functions return the flow,
 	// and leave the pressure at the end of the pipe in _p.
 	let _p = 0;
+
+	// While gas flows into a closed space, the pressure in there rises and pushes back. If a
+	// pipe only feels that one step later, the push always comes a little late, like pushing a
+	// swing at just the right moment. Then waves that should fade keep ringing forever. So we
+	// count half a step of that push as extra resistance at the end of the pipe.
+	const pushBack = (temp, volume, dt) => (0.5 * 1.4 * R * temp * dt) / volume;
+
 	function flowIntoPipe(fromPressure, pipePressure, impedance, opening) {
 		const KC = impedance * opening;
 		const chokedFlow = 0.7071 * opening * fromPressure;
@@ -426,6 +440,7 @@
 			this.ignitionOn = false;
 			this.starter = false;
 			this.running = false;
+			this.gasWasPressed = false; // since it started
 			this.rpmTrend = 0;
 			this.lastRpm = 0;
 			this.rpm = 0;
@@ -503,9 +518,12 @@
 				P: new Float32Array(n * 360),
 				T: new Float32Array(n * 360),
 				x: new Float32Array(n * 360),
+				intakeSpeed: new Float32Array(n * 360), // of the gas, in m/s. Above 0: into the cylinder
+				exhaustSpeed: new Float32Array(n * 360), // above 0: out of the cylinder
 				bin: new Int32Array(n).fill(-1),
 			};
 			this.buildProbes();
+			this.fitStarter();
 			this.step = this.step.bind(this);
 		}
 
@@ -957,14 +975,13 @@
 			const rpm = this.speed * 9.5493;
 			this.rpm = rpm;
 			this.smoothRpm += (rpm - this.smoothRpm) * 0.06;
-			const firing = this.ignitionOn && !this.blown && rpm > 60;
 			const pedal = this.pedal;
 			// warm-up
 			this.warmUp(dt);
 			this.limitRevs(rpm, dt);
 			this.checkOverrun(rpm, pedal);
 			// crank sync, running flag
-			if (firing) {
+			if (this.ignitionOn && !this.blown && rpm > 20) {
 				this.sync += this.speed * dt;
 			} else {
 				this.sync = 0;
@@ -1081,9 +1098,16 @@
 			} else {
 				this.overrun = 0;
 			}
+			// The revs also jump up for a moment right after starting. That isn't lifting off the
+			// gas, so no pops until the gas was pressed.
+			if (!this.running) {
+				this.gasWasPressed = false;
+			} else if (pedal > 0.02) {
+				this.gasWasPressed = true;
+			}
 			this.popsOn = 0;
 			if (this.overrun && !this.diesel) {
-				if (cfg.overrun === "pops" && rpm > idleTarget + 1100) {
+				if (cfg.overrun === "pops" && this.gasWasPressed && rpm > idleTarget + 1100) {
 					this.popsOn = 1;
 				} else {
 					this.fuelCut = 1;
@@ -1373,7 +1397,7 @@
 			this.burnedShare[i] = 0;
 			this.burnFuel[i] = 0;
 			if (this.diesel) {
-				if (!this.dieselFuel || this.sync < 4 || !this.ignitionOn || this.blown) {
+				if (!this.dieselFuel || this.sync < SYNC_ANGLE || !this.ignitionOn || this.blown) {
 					return;
 				}
 				// The fuel arrives as a cold liquid. The gas already in there has to warm it up, so
@@ -1385,7 +1409,7 @@
 			}
 			const lambda = this.airMass[i] / (AFR[cfg.kind] * this.fuelMass[i] + 1e-12);
 			this.trappedAirAvg = (this.trappedAirAvg || 0) * 0.8 + this.airMass[i] * 0.2;
-			if (!this.ignitionOn || this.blown || this.sync < 6) {
+			if (!this.ignitionOn || this.blown || this.sync < SYNC_ANGLE) {
 				return;
 			}
 			if (this.diesel) {
@@ -1621,12 +1645,12 @@
 						const airTemp = backflow > 0 ? this.backflowTemp[i] : freshTemp;
 						intakeFlow = flowFromPipe(
 							pipePressure2,
-							pipe2.impedance,
+							pipe2.impedance + pushBack(airTemp, volume, dt),
 							pressure,
 							intakeArea / Math.sqrt(R * airTemp),
 						);
 						const moved = intakeFlow * dt;
-						pipe2.sentFromEnd = _p - P0 - wave;
+						pipe2.sentFromEnd = wave - pipe2.impedance * intakeFlow;
 						heat += moved * (uOf(airTemp) + R * airTemp);
 						energy.exh -= moved * (uOf(airTemp) + R * airTemp);
 						if (backflow > 0) {
@@ -1644,12 +1668,12 @@
 						intakeFlow = -flowIntoPipe(
 							pressure,
 							pipePressure2,
-							pipe2.impedance,
+							pipe2.impedance + pushBack(temp, volume, dt),
 							intakeArea / Math.sqrt(R * temp),
 						);
 						const moved = Math.min(-intakeFlow * dt, mass * 0.3);
 						const share = moved / mass;
-						pipe2.sentFromEnd = _p - P0 - wave;
+						pipe2.sentFromEnd = wave - pipe2.impedance * intakeFlow;
 						heat -= moved * (uOf(temp) + R * temp);
 						energy.exh += moved * (uOf(temp) + R * temp);
 						const burntPart = burntMass / mass;
@@ -1862,12 +1886,17 @@
 				totalWork += workDone;
 				// remember this moment for the strobe view
 				const bin = ((phase / cycleAngle) * 360) | 0;
-				if (bin !== this.recording.bin[i]) {
+				// (when it stands still, keep going: the gas still cools down and comes to rest)
+				if (bin !== this.recording.bin[i] || Math.abs(speed) < 1) {
 					this.recording.bin[i] = bin;
 					const spot = i * 360 + (bin > 359 ? 359 : bin);
 					this.recording.P[spot] = pressure;
 					this.recording.T[spot] = temp;
 					this.recording.x[spot] = burntMass / mass;
+					this.recording.intakeSpeed[spot] =
+						(intakeFlow * R * this.freshAirTemp) / (P0 * runners[port].area);
+					this.recording.exhaustSpeed[spot] =
+						(exhaustFlow * R * temp) / (P0 * headers[port].area);
 				}
 			}
 			this.turningInertia = this.inertia + pistonInertia;
@@ -2003,6 +2032,26 @@
 			}
 		}
 
+		// Pick a starter that is strong enough, like the people who design engines do. It has to
+		// beat the friction on a cold morning, and squeeze the air in the cylinders.
+		fitStarter() {
+			this.updateFriction(0);
+			const coldFriction = this.frictionTorque * 1.4;
+			const squeeze =
+				this.cylinderVolume *
+				1e5 *
+				Math.pow(this.cfg.cr, 1.25) *
+				(this.cylinderCount > 2 ? 0.17 : 0.13) *
+				(this.wankel ? 0.6 : 1);
+			const strength = coldFriction * 1.3 + 8 + squeeze;
+			this.starterMotor = new ES.Starter(
+				strength,
+				this.cfg.inertia,
+				this.cfg.starter === "direct",
+				this.dt,
+			);
+		}
+
 		// Everything that turns the crank, minus everything that holds it back.
 		addUpTorque(gasTorque, inertiaTorque, dt) {
 			const cfg = this.cfg;
@@ -2011,19 +2060,7 @@
 			const direction = clamp(speed / 2, -1, 1);
 			let dragTorque = this.frictionTorque * direction;
 			this.energy.fric += dragTorque * speed * dt;
-			let starterTorqueNow = 0;
-			if (this.starter && !this.blown) {
-				const freeSpeed = 29;
-				const starterTorque =
-					this.frictionTorque * 1.3 +
-					8 +
-					this.cylinderVolume *
-						1e5 *
-						Math.pow(cfg.cr, 1.25) *
-						(this.cylinderCount > 2 ? 0.17 : 0.13) *
-						(this.wankel ? 0.6 : 1);
-				starterTorqueNow = speed < freeSpeed ? starterTorque * (1 - speed / freeSpeed) : 0;
-			}
+			const starterTorque = this.starterMotor.step(this.starter && !this.blown, speed);
 			this.blowerTorque = 0;
 			if (this.blowerSpec) {
 				const strength = this.blowerSpec;
@@ -2032,7 +2069,7 @@
 			if (this.blown) {
 				dragTorque += this.frictionTorque * 12 * direction + 60 * direction;
 			}
-			this.netTorque = gasTorque + inertiaTorque - dragTorque - this.blowerTorque + starterTorqueNow;
+			this.netTorque = gasTorque + inertiaTorque - dragTorque - this.blowerTorque + starterTorque;
 			const smoothing = 0.0006;
 			this.gasTorqueAvg += (gasTorque - this.gasTorqueAvg) * smoothing;
 			this.outputTorqueAvg +=
@@ -2090,10 +2127,19 @@
 			const boxPressure = this.plenumPressure;
 			const boxTemp = this.plenumTemp;
 			this.freshAirTemp = boxTemp;
+			// All runners fill and empty the box together, so they share its push back.
+			const boxPush = pushBack(boxTemp, this.plenumVolume, dt);
+			let arriving = 0;
+			let admittance = 0;
+			for (const runner of runners) {
+				arriving += 2 * runner.arrivedAtStart * runner.admittance;
+				admittance += runner.admittance;
+			}
+			const settledPressure = (boxPressure - P0 + boxPush * arriving) / (1 + boxPush * admittance);
 			for (let i = 0; i < runners.length; i++) {
 				const pipe2 = runners[i];
 				const wave = pipe2.arrivedAtStart;
-				let endPressure = boxPressure - P0;
+				let endPressure = settledPressure;
 				const roughFlow = (endPressure - 2 * wave) * pipe2.admittance;
 				if (roughFlow > 0) {
 					endPressure -=
@@ -2151,10 +2197,13 @@
 				this.throttleArea += (this.throttleTarget - this.throttleArea) * 0.012;
 				const C = (this.throttleArea * dischargeLoss) / Math.sqrt(R * T0);
 				const target = this.blowerSpec ? this.blowerInletPressure : boxPressure;
+				const resistance =
+					snorkel.impedance +
+					(this.blowerSpec ? pushBack(T0, BLOWER_INLET_VOLUME, dt) : boxPush);
 				if (snorkelPressure > target) {
-					throttleFlow = flowFromPipe(snorkelPressure, snorkel.impedance, target, C);
+					throttleFlow = flowFromPipe(snorkelPressure, resistance, target, C);
 				} else {
-					throttleFlow = -flowIntoPipe(target, snorkelPressure, snorkel.impedance, C);
+					throttleFlow = -flowIntoPipe(target, snorkelPressure, resistance, C);
 				}
 				// air hissing past the throttle plate
 				const hiss =
@@ -2163,7 +2212,7 @@
 					snorkel.impedance *
 					0.012 *
 					clamp(Math.abs(snorkelPressure - target) / P0, 0, 0.5);
-				snorkel.sentFromEnd = _p - P0 - snorkelWave + hiss;
+				snorkel.sentFromEnd = snorkelWave - snorkel.impedance * throttleFlow + hiss;
 				this.soundIntake = this.mouth.step(random.g());
 				this.soundDumpValve = 0;
 				if (this.blowerSpec) {
@@ -2188,13 +2237,23 @@
 									this.speed +
 								0.5
 							: 0;
+					// The bypass joins two closed spaces. Never move more in one step than half of what
+					// would make them equal, or the air would jump back and forth between them.
+					const difference = boxPressure - this.blowerInletPressure;
+					const bypassArea = 1.2e-3 / Math.sqrt(R * boxTemp);
+					const mostFlow =
+						Math.abs(difference) / (4 * (boxPush + pushBack(T0, BLOWER_INLET_VOLUME, dt)));
 					const bypassFlow =
 						bypass *
-						(boxPressure > this.blowerInletPressure
-							? orifice(boxPressure, this.blowerInletPressure, 1.2e-3 / Math.sqrt(R * boxTemp))
-							: -orifice(this.blowerInletPressure, boxPressure, 1.2e-3 / Math.sqrt(R * boxTemp)));
+						Math.sign(difference) *
+						Math.min(
+							mostFlow,
+							difference > 0
+								? orifice(boxPressure, this.blowerInletPressure, bypassArea)
+								: orifice(this.blowerInletPressure, boxPressure, bypassArea),
+						);
 					this.blowerInletPressure +=
-						((gammaR * T0) / 2e-3) * (throttleFlow - blowerFlow + bypassFlow) * dt;
+						((gammaR * T0) / BLOWER_INLET_VOLUME) * (throttleFlow - blowerFlow + bypassFlow) * dt;
 					if (this.blowerInletPressure < 1e4) {
 						this.blowerInletPressure = 1e4;
 					}

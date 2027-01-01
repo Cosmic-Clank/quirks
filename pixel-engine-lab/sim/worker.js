@@ -9,7 +9,7 @@
 // many steps. While the sound is off, a timer sets the pace instead.
 //
 // Messages are small objects. Their "t" says what they are: the list is at the bottom.
-importScripts("config.js", "engine.js", "driveline.js", "sound.js");
+importScripts("config.js", "starter.js", "engine.js", "driveline.js", "sound.js");
 
 (function (root) {
 	"use strict";
@@ -260,6 +260,7 @@ importScripts("config.js", "engine.js", "driveline.js", "sound.js");
 			shaftTwist: driveline.shaftTwist,
 			syncing: !!driveline.syncRatio,
 			clunk: driveline.clunk,
+			antiLock: driveline.antiLock,
 			bus: sound.bus.slice(),
 			energyAvg: Object.assign({}, engine.energyAvg),
 			blowerPower: engine.blowerTorque * engine.speed,
@@ -279,11 +280,15 @@ importScripts("config.js", "engine.js", "driveline.js", "sound.js");
 			message.pressureMap = engine.recording.P.slice();
 			message.tempMap = engine.recording.T.slice();
 			message.burntMap = engine.recording.x.slice();
+			message.intakeSpeedMap = engine.recording.intakeSpeed.slice();
+			message.exhaustSpeedMap = engine.recording.exhaustSpeed.slice();
 			message.waves = engine.probeBuffer.slice();
 			transfer.push(
 				message.pressureMap.buffer,
 				message.tempMap.buffer,
 				message.burntMap.buffer,
+				message.intakeSpeedMap.buffer,
+				message.exhaustSpeedMap.buffer,
 				message.waves.buffer,
 			);
 		}

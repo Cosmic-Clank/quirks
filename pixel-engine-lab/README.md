@@ -25,9 +25,36 @@ There is nothing to build. Edit a file and reload.
 | T | slow motion on and off |
 | Z | zoom the engine |
 
-You can also drag the pedals and the lever, or use a gamepad (triggers, LB is the clutch, A shifts up, X shifts down, Y starts).
+You can also drag the pedals and the lever, or use a controller (see below).
 
 "Clutch help" works the clutch for you. Turn it off to do it yourself, and to be able to stall. On a phone, swipe the row of switches at the bottom sideways to see them all.
+
+## Use a controller
+
+Plug it in or pair it, then press any button. A window with a live picture of it appears at the bottom of the page.
+
+| Xbox | PlayStation | Does |
+| --- | --- | --- |
+| RT / LT | R2 / L2 | gas / clutch |
+| RB / LB | R1 / L1 | gear up / down, like paddles (down from neutral is reverse) |
+| Left stick down | Left stick down | brake, as hard as you pull |
+| A | Cross | brake, all the way |
+| Right stick | Right stick | gear lever: an H in a manual, pull and push in other boxes |
+| B | Circle | neutral |
+| Y or Menu | Triangle or Options | start / stop |
+| X | Square or touchpad | listen from somewhere else |
+| Arrows left / right | the same | previous / next car |
+| Arrows up / down | the same | zoom / slow motion |
+
+What you feel comes from the simulation. Each bang in the engine is a small push, at the real firing angles, so a Harley feels different from a V12. Slow motion lets you feel them one by one. Gear changes, grinding gears, backfires, wheelspin and the rev limiter all have their own feel.
+
+**DualSense:** press "Turn on adaptive triggers" in the controller window. The gas then kicks at the limiter and shivers when the tyres spin, the clutch is stiff where the plates bite and judders when they slip, and the lights on the controller become shift lights. This needs Chrome, Edge or another Chromium browser on a computer.
+
+**The car in your hands:** with a DualSense on a USB cable, set "Sound from" to Controller or Both, and the engine plays from the controller's own speaker. It is tiny, so the deep notes are left out. Your browser asks for the microphone first, because only then does it tell a page which speakers there are. The page switches the microphone off again at once and records nothing. Over Bluetooth this can't work: there the controller is not a speaker to your computer.
+
+Prefer the brake on the left trigger, like most racing games? Set "Left trigger" to Brake. It then gets stiffer as you press and pulses when the anti-lock works, and the clutch moves to the left stick and A or Cross.
+
+Stiffness and rumble strengths are chosen by hand. When they happen, and how the engine's beat goes, is not.
 
 ## Where things are
 
@@ -35,10 +62,11 @@ You can also drag the pedals and the lever, or use a gamepad (triggers, LB is th
 index.html, style.css   the page
 sim/                    the simulation. Runs in the background, knows nothing about the page
   config.js             engine layouts, ready-made engines, everything you can change
+  starter.js            the electric starter motor, its gears and solenoid
   engine.js             gas, fire, pipes, turbo and crankshaft
   driveline.js          clutch, gearboxes, tyres and the car
   sound.js              microphones around the car
-  worker.js             runs the four above and talks to the page
+  worker.js             runs the five above and talks to the page
 ui/                     everything you see and touch
   pix.js                the tiny 32-color screen all windows are drawn with
   engineview.js         the engine cutaway
@@ -48,6 +76,9 @@ ui/                     everything you see and touch
   panels.js             the windows with graphs
   cockpit.js            dials and gear lever
   audio.js, speaker.js  from the simulation to your speakers
+  controller.js         reads a controller, and turns the simulation into things you feel
+  dualsense.js          the raw messages for a DualSense's triggers and lights
+  controllerview.js     the live picture of your controller
   app.js                ties it all together
 check.js                tests the simulation (see below)
 ```
@@ -68,14 +99,19 @@ Good places to start reading: `ui/pix.js` is small and stands on its own. `ui/ro
 - **Turbo and supercharger:** the turbo is a spinning mass pushed by exhaust gas, so lag is real. It can surge. The supercharger takes its drive power from the crank.
 - **Warming up:** oil, coolant and cylinder walls heat up from the energy the engine really loses, until a thermostat opens.
 - **Crank:** each bang speeds it up and each squeeze slows it down. Rev an engine too far and the rods break when the pull of the pistons gets too strong, so heavy pistons and a long stroke break sooner. Shaking force comes from the moving masses.
-- **Clutch and gearboxes:** friction plates that slip or lock, synchros, dog teeth, a twin-clutch, a fluid coupling with lock-up, and a belt box. Also driveline slop, shaft twist, power lost in the gears and their oil, tyre grip and weight moving backwards. Traction control works like a real one: it lights the spark later and eases the throttle.
+- **Starting:** a solenoid throws a small gear into the flywheel, a battery spins an electric motor, and a one-way clutch lets go when the engine catches. The motor slows at every squeeze, which makes the "ruh-ruh-ruh". The engine has to turn twice before it can fire, because its computer has to find out where the crank is.
+- **Clutch and gearboxes:** friction plates that slip or lock, synchros, dog teeth, a manual worked by a computer, a twin-clutch, a fluid coupling with lock-up, and a belt box. Also driveline slop, shaft twist, power lost in the gears and their oil, tyre grip and weight moving backwards. Full brakes are stronger than the tyres' grip, so an anti-lock system has to ease them off. Traction control works like a real one: it lights the spark later and eases the throttle.
+- **Automated manual** (Aventador, LFA, M5): the same clutch and synchros as the manual, with a computer that cuts the engine, opens the clutch, swaps the gear and closes it again. The kick at each shift isn't added. It is the swing of the engine being slowed down by the clutch, so a quicker shift kicks harder.
 - **Sound:** the sound at the tailpipe is how fast the flow leaving the simulated pipe changes. There are no recordings and no loops.
 
 ## What is simplified
 
 - Each cylinder is one well-mixed lump of gas. There is no 3D flow or flame shape.
 - Pipes carry waves in one direction along their length only. Bends and pipe walls ringing are left out.
-- The metallic engine noise, gear whine, wind, tyre squeal and room echo follow simple rules of thumb and are not worked out from the real metal and air.
+- The metallic engine noise, gear and starter whine, wind, tyre squeal and room echo follow simple rules of thumb and are not worked out from the real metal and air.
+- The shift times of the automated manuals are the best ones claimed: 50 ms for the Aventador (Lamborghini) and 65 ms for the M5 (BMW). The 200 ms of the LFA is often quoted, but we found no good source. Flat out, the whole shift here takes about that long, and up to twice as long from first to second. How the hydraulics move is a simple rule.
+- The Golf has the right kind of gearbox (a DSG), but its gear ratios are a guess. The Harley's gearbox cuts the spark for a moment when you shift up, which the real one doesn't do.
+- Every starter is sized to fit its engine, because the real numbers are rarely published. Three older cars have one without a gearbox inside.
 - Oil and coolant share one temperature, and the air outside is always 25°C.
 - How fast the flame spreads follows measured formulas and is not worked out from the fuel's chemistry. Whether unburnt fuel goes off in the exhaust is partly down to chance.
 - Tyres don't heat up or wear, and there is no downforce.
@@ -90,35 +126,35 @@ The cam timing, pipe lengths and port flow of the real engines are not all publi
 
 | Car | Power, sim / published (hp) | Twist, sim / published (N·m) | 0 to 100 km/h, sim / published (s) |
 | --- | --- | --- | --- |
-| Porsche 911 GT3 (991.2) | 491 / 500 | 451 / 460 | 4.0 / 3.9 |
-| Porsche 911 Carrera RS 2.7 | 208 / 207 | 254 / 255 | 5.9 / 6.3 |
-| Porsche 911 Turbo 3.3 (930) | 286 / 296 | 425 / 412 | 5.3 / 5.4 |
-| Porsche 959 | 447 / 444 | 490 / 500 | 3.9 / 3.9 |
-| Porsche Carrera GT | 601 / 603 | 583 / 590 | 4.2 / 3.9 |
-| Porsche 911 Turbo S (992) | 631 / 641 | 791 / 800 | 2.7 / 2.7 |
-| Chevrolet Corvette C6 | 431 / 430 | 584 / 575 | 5.0 / 4.5 |
-| Ford Shelby GT350 | 519 / 526 | 565 / 582 | 5.0 / 4.5 |
-| Dodge Challenger Hellcat | 707 / 707 | 892 / 881 | 5.0 / 3.9 |
-| Ferrari F40 | 466 / 471 | 551 / 577 | 4.5 / 4.1 |
-| Ferrari 458 Italia | 562 / 562 | 512 / 540 | 3.9 / 3.4 |
-| Lamborghini Countach LP5000 QV | 452 / 449 | 500 / 500 | 5.0 / 4.9 |
-| Lamborghini Aventador | 684 / 690 | 683 / 690 | 3.1 / 2.9 |
-| Mercedes C63 AMG (W204) | 451 / 451 | 623 / 600 | 5.1 / 4.5 |
-| BMW M3 E46 | 334 / 343 | 347 / 365 | 6.3 / 5.2 |
-| BMW M5 E60 | 510 / 500 | 524 / 520 | 5.2 / 4.7 |
-| Audi Sport Quattro | 303 / 302 | 348 / 350 | 4.6 / 4.9 |
-| VW Golf 2.0 TDI | 148 / 148 | 352 / 340 | 8.8 / 8.6 |
-| VW Beetle 1600 | 48 / 49 | 108 / 103 | not compared |
-| McLaren F1 | 600 / 618 | 629 / 650 | 4.2 / 3.4 |
-| Toyota Supra Mk4 (US) | 312 / 320 | 442 / 427 | 6.0 / 4.9 |
-| Nissan Skyline GT-R R34 | 277 / 276 | 387 / 392 | 5.3 / 5.2 |
+| Porsche 911 GT3 (991.2) | 492 / 500 | 449 / 460 | 4.0 / 3.9 |
+| Porsche 911 Carrera RS 2.7 | 208 / 207 | 253 / 255 | 5.9 / 6.3 |
+| Porsche 911 Turbo 3.3 (930) | 285 / 296 | 424 / 412 | 5.4 / 5.4 |
+| Porsche 959 | 443 / 444 | 492 / 500 | 3.9 / 3.9 |
+| Porsche Carrera GT | 595 / 603 | 584 / 590 | 4.2 / 3.9 |
+| Porsche 911 Turbo S (992) | 630 / 641 | 790 / 800 | 2.8 / 2.7 |
+| Chevrolet Corvette C6 | 430 / 430 | 582 / 575 | 5.0 / 4.5 |
+| Ford Shelby GT350 | 513 / 526 | 561 / 582 | 5.0 / 4.5 |
+| Dodge Challenger Hellcat | 705 / 707 | 888 / 881 | 5.0 / 3.9 |
+| Ferrari F40 | 464 / 471 | 549 / 577 | 4.5 / 4.1 |
+| Ferrari 458 Italia | 557 / 562 | 508 / 540 | 4.0 / 3.4 |
+| Lamborghini Countach LP5000 QV | 448 / 449 | 499 / 500 | 5.0 / 4.9 |
+| Lamborghini Aventador | 680 / 690 | 677 / 690 | 3.2 / 2.9 |
+| Mercedes C63 AMG (W204) | 448 / 451 | 620 / 600 | 5.2 / 4.5 |
+| BMW M3 E46 | 332 / 343 | 346 / 365 | 6.3 / 5.2 |
+| BMW M5 E60 | 507 / 500 | 522 / 520 | 5.1 / 4.7 |
+| Audi Sport Quattro | 298 / 302 | 348 / 350 | 4.6 / 4.9 |
+| VW Golf 2.0 TDI | 148 / 148 | 352 / 340 | 8.6 / 8.6 |
+| VW Beetle 1600 | 48 / 49 | 107 / 103 | not compared |
+| McLaren F1 | 599 / 618 | 628 / 650 | 4.2 / 3.4 |
+| Toyota Supra Mk4 (US) | 312 / 320 | 445 / 427 | 6.0 / 4.9 |
+| Nissan Skyline GT-R R34 | 275 / 276 | 387 / 392 | 5.4 / 5.2 |
 | Mazda RX-7 FD (US) | 248 / 255 | 294 / 294 | 6.0 / 5.3 |
-| Lexus LFA | 541 / 552 | 481 / 480 | 4.5 / 3.7 |
-| Honda S2000 | 231 / 240 | 208 / 208 | 6.3 / 6.2 |
-| Mazda MX-5 ND2 | 181 / 181 | 208 / 205 | 7.2 / 6.5 |
-| Mazda RX-8 | 230 / 228 | 227 / 211 | 6.5 / 6.4 |
-| Subaru WRX STI | 296 / 300 | 410 / 407 | 5.3 / 5.2 |
-| Harley-Davidson Softail (Milwaukee-Eight 107) | 89 / 89 | 151 / 150 | not compared |
+| Lexus LFA | 538 / 552 | 479 / 480 | 4.5 / 3.7 |
+| Honda S2000 | 230 / 240 | 208 / 208 | 6.3 / 6.2 |
+| Mazda MX-5 ND2 | 180 / 181 | 206 / 205 | 7.3 / 6.5 |
+| Mazda RX-8 | 228 / 228 | 226 / 211 | 6.6 / 6.4 |
+| Subaru WRX STI | 295 / 300 | 410 / 407 | 5.3 / 5.2 |
+| Harley-Davidson Softail (Milwaukee-Eight 107) | 88 / 89 | 151 / 150 | not compared |
 
 These are the numbers `node check.js` prints. It also drives every engine with every gearbox and makes sure none of them stalls.
 

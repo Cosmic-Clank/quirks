@@ -373,7 +373,7 @@
 		boost: "na", boostBar: 0.8, turboSize: 1, bov: "recirc",
 		idle: 800, redline: 7000, inertia: 0.14, recMass: 0.5, fric: 1,
 		octane: 98, lambda: 0.88, sparkTrim: 0, overrun: "cut", limiter: "fuel",
-		box: "manual", ratios: [3.6, 2.1, 1.45, 1.1, 0.9, 0.75], final: 3.9, clutchNm: 320, lash: 1,
+		box: "manual", ratios: [3.6, 2.1, 1.45, 1.1, 0.9, 0.75], final: 3.9, clutchNm: 320, lash: 1, shiftMs: 150,
 		mass: 1300, cda: 0.65, crr: 0.011, tyreR: 0.31, mu: 1, drive: "rwd", wb: 2.55, cgh: 0.48,
 		wdf: 0.52, grade: 0,
 		ref: null,
@@ -492,7 +492,7 @@
 		header: "4-1", primL: 740, primD: 41, cross: "merge", pipeD: 68, muffler: "glasspack",
 		pipeL: 3,
 		idle: 900, redline: 9000, inertia: 0.17, recMass: 0.4, fric: 0.95,
-		box: "dogbox", ratios: [3.23, 2.19, 1.61, 1.23, 0.97, 0.8], final: 3.42, clutchNm: 680,
+		box: "robot", shiftMs: 200, ratios: [3.23, 2.19, 1.61, 1.23, 0.97, 0.8], final: 3.42, clutchNm: 680,
 		mass: 1560, cda: 0.66, tyreR: 0.345, mu: 1.25, wb: 2.605, cgh: 0.45, wdf: 0.48,
 		ref: { hp: 552, hpRpm: 8700, nm: 480, nmRpm: 6800, t100: 3.7, src: "Lexus LFA 1LR-GUE" },
 	});
@@ -525,7 +525,7 @@
 		pipeL: 0.8,
 		idle: 850, redline: 5500, inertia: 0.2, recMass: 0.72,
 		lambda: 0.9,
-		ratios: [3.34, 2.3, 1.72, 1.39, 1.18, 1], final: 3.16, clutchNm: 260,
+		box: "dogbox", ratios: [3.34, 2.3, 1.72, 1.39, 1.18, 1], final: 3.16, clutchNm: 260,
 		mass: 460, cda: 0.62, crr: 0.014, tyreR: 0.325, mu: 1, wb: 1.625, cgh: 0.5, wdf: 0.45,
 		ref: { hp: 89, hpRpm: 5020, nm: 150, nmRpm: 3250, src: "Harley Milwaukee-Eight 107" },
 	});
@@ -541,7 +541,7 @@
 		boost: "turbo", boostBar: 1.62, turboSize: 0.72, bov: "none",
 		idle: 830, redline: 4800, inertia: 0.28, recMass: 0.72,
 		lambda: 1.35, torqueCap: 312, powerCap: 101,
-		box: "auto", ratios: [3.77, 2.09, 1.47, 1.1, 0.87, 0.72], final: 3.45, clutchNm: 480,
+		box: "dct", ratios: [3.77, 2.09, 1.47, 1.1, 0.87, 0.72], final: 3.45, clutchNm: 480,
 		mass: 1470, cda: 0.64, tyreR: 0.316, mu: 1.05, drive: "fwd", wb: 2.64, cgh: 0.53, wdf: 0.61,
 		ref: { hp: 148, hpRpm: 3500, nm: 340, nmRpm: 1750, t100: 8.6, src: "VW EA288 2.0 TDI" },
 	});
@@ -563,6 +563,7 @@
 
 	// prettier-ignore
 	preset("carrera27", {
+		starter: "direct", // no gearbox inside, see starter.js
 		name: "Porsche 911 Carrera RS 2.7",
 		blurb: "The one with the ducktail. Light, air-cooled, and it loves to rev.",
 		layout: "F6", bore: 90, stroke: 70.4, rod: 127.8, cr: 8.5,
@@ -682,7 +683,7 @@
 		pipeL: 1,
 		idle: 900, redline: 8500, inertia: 0.26, recMass: 0.43, fric: 0.95,
 		overrun: "pops",
-		box: "dogbox", ratios: [3.91, 2.44, 1.81, 1.46, 1.19, 0.97, 0.84], final: 3.27,
+		box: "robot", shiftMs: 50, ratios: [3.91, 2.44, 1.81, 1.46, 1.19, 0.97, 0.84], final: 3.27,
 		clutchNm: 950,
 		mass: 1700, cda: 0.72, tyreR: 0.355, mu: 1.35, drive: "awd", wb: 2.7, cgh: 0.42, wdf: 0.43,
 		
@@ -743,6 +744,7 @@
 
 	// prettier-ignore
 	preset("turbo930", {
+		starter: "direct", // no gearbox inside, see starter.js
 		name: "Porsche 911 Turbo 930",
 		blurb: "The Widowmaker. One big turbo, four gears, and a long wait before it all arrives at once.",
 		layout: "F6", bore: 97, stroke: 74.4, rod: 127, cr: 7,
@@ -838,7 +840,7 @@
 		pipeL: 3.3,
 		idle: 800, redline: 8250, inertia: 0.19, recMass: 0.44, fric: 0.95,
 		overrun: "pops",
-		box: "dogbox", ratios: [3.99, 2.65, 1.81, 1.39, 1.16, 1, 0.83], final: 3.62, clutchNm: 760,
+		box: "robot", shiftMs: 65, ratios: [3.99, 2.65, 1.81, 1.39, 1.16, 1, 0.83], final: 3.62, clutchNm: 760,
 		mass: 1755, cda: 0.7, tyreR: 0.34, mu: 1.15, wb: 2.889, cgh: 0.49, wdf: 0.52,
 		ref: { hp: 500, hpRpm: 7750, nm: 520, nmRpm: 6100, t100: 4.7, src: "BMW M5 (E60)" },
 	});
@@ -877,6 +879,7 @@
 
 	// prettier-ignore
 	preset("beetle", {
+		starter: "direct", // no gearbox inside, see starter.js
 		name: "VW Beetle 1600",
 		blurb: "Fifty horsepower and all the time in the world. Everybody has a story about one.",
 		layout: "F4", bore: 85.5, stroke: 69, rod: 137, cr: 6.9,
@@ -1082,8 +1085,10 @@
 			hint: "Spark cut throws unburnt fuel into the hot exhaust. Flames." },
 
 		// Gearbox
-		{ t: "Gearbox", k: "box", label: "Type", type: "pick", opts: [["manual", "Manual, H-pattern"], ["dogbox", "Sequential dog box"], ["dct", "Dual clutch"], ["auto", "Automatic (fluid)"], ["cvt", "CVT (belt)"]],
-			hint: "Manual: you work the clutch. Dog box: race gears, shove it in. Dual clutch: the next gear is already waiting. Automatic: oil does the slipping. CVT: no gears, just a belt between cones." },
+		{ t: "Gearbox", k: "box", label: "Type", type: "pick", opts: [["manual", "Manual, H-pattern"], ["dogbox", "Sequential dog box"], ["robot", "Automated manual"], ["dct", "Dual clutch"], ["auto", "Automatic (fluid)"], ["cvt", "CVT (belt)"]],
+			hint: "Manual: you work the clutch. Dog box: race gears, shove it in. Automated manual: one clutch, worked by a computer, with a kick at every shift. Dual clutch: the next gear is already waiting. Automatic: oil does the slipping. CVT: no gears, just a belt between cones." },
+		{ t: "Gearbox", k: "shiftMs", label: "Shift time", type: "num", min: 30, max: 500, step: 5, unit: "ms", show: cfg => cfg.box === "robot",
+			hint: "How fast the computer works the clutch and the gears with your foot down. Quicker kicks harder." },
 		{ t: "Gearbox", k: "ratios", label: "Gear ratios", type: "ratios",
 			hint: "Engine turns per output-shaft turn. First is big for pulling away, top is small for cruising." },
 		{ t: "Gearbox", k: "final", label: "Final drive", type: "num", min: 1, max: 8, step: 0.01, unit: ":1",

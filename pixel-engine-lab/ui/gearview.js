@@ -93,12 +93,11 @@
 			angles.e += state.speed * turn;
 			angles.i += state.inputSpeed * turn;
 			angles.o += state.outputSpeed * turn;
-			const shaftY = Math.round(
-				height * (cfg.box === "manual" || cfg.box === "dogbox" ? 0.38 : 0.45),
-			);
-			const loaded = Math.abs(state.clutchTorque) > 4;
 			const box = cfg.box;
-			if (box === "manual" || box === "dogbox") {
+			const hasOneClutch = box === "manual" || box === "dogbox" || box === "robot";
+			const shaftY = Math.round(height * (hasOneClutch ? 0.38 : 0.45));
+			const loaded = Math.abs(state.clutchTorque) > 4;
+			if (hasOneClutch) {
 				this.manual(state, turn, shaftY, loaded);
 			} else if (box === "dct") {
 				this.dct(state, turn, shaftY, loaded);
@@ -176,6 +175,12 @@
 			this.flywheel(x0, shaftY, radius);
 			this.plate(x0, shaftY, radius, gap, state.clutchTemp, state);
 			screen.textC(x0 + 12, shaftY - radius - 8, "CLUTCH", COLOR.sand);
+			if (cfg.box === "robot") {
+				// a little computer, lit up while it works the clutch
+				const works = gap > 0 || state.gear !== state.wantedGear;
+				screen.rect(x0 + 2, shaftY + radius + 5, 21, 9, works ? COLOR.amber : COLOR.slate);
+				screen.textC(x0 + 13, shaftY + radius + 7, "AUTO", works ? COLOR.ink : COLOR.sand);
+			}
 			const gearsX = x0 + 46;
 			const gearsEnd = width - 54;
 			const layshaftY = Math.round(shaftY + Math.min(height * 0.3, 46));

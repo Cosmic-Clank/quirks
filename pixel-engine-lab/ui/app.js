@@ -67,6 +67,14 @@
 	let built = null; // what the worker told us about the car it built from them
 	let snapshot = null; // the latest news from the simulation
 	const cycleData = {}; // recordings of the last engine cycle, for the drawings
+	const CYCLE_DATA = [
+		"pressureMap",
+		"tempMap",
+		"burntMap",
+		"intakeSpeedMap",
+		"exhaustSpeedMap",
+		"waves",
+	];
 	let presetId = store.get("preset", "muscle");
 	let waiting = false; // asked for a snapshot that hasn't arrived yet
 	let lastFull = 0;
@@ -96,9 +104,9 @@
 	const pedalsNow = { gas: 0, brake: 0, clutch: 0 };
 	const fromKeys = { gas: 0, brake: 0, clutch: 0 };
 	const fromTouch = { gas: 0, brake: 0, clutch: 0 };
-	const fromGamepad = { gas: 0, brake: 0, clutch: 0 };
+	let fromGamepad = { gas: 0, brake: 0, clutch: 0 };
 	const options = Object.assign(
-		{ assist: true, auto: true, tc: true, damage: true, calm: reduced, gasKey: 0.4 },
+		{ assist: true, auto: true, tc: true, damage: true, calm: reduced, gasKey: 0.4, rumble: 0.8, leftPedal: "clutch" },
 		store.get("opts", {}),
 	);
 	if (!(options.gasKey >= 0.1 && options.gasKey <= 1)) {
@@ -153,6 +161,11 @@
 			"Time falls down the screen, low notes are on the left. Bright lines are the notes the engine makes. The strongest usually sit at the number of bangs per second and its multiples. Uneven engines fill in the gaps, which is why they sound rough.",
 		],
 		["learn", "Driving lessons", ""],
+		[
+			"pad",
+			"Controller",
+			"This is your controller, live. Everything you feel comes from the simulation: the beat at idle is the real firing order of this engine, so try the Harley, then a V12.\n\nThe bars on the sides are the triggers. Their color shows how stiff each part of the travel is. A DualSense really pushes back: the gas hammers at the rev limiter and shivers when the tyres spin, and the clutch is stiff in the middle, where the plates bite. In a car without a clutch pedal, that trigger is limp. When the anti-lock works, you feel it in the grips. With a USB cable, the car can also play from the speaker in the controller.\n\nTurn off Clutch help to use the clutch yourself. Then you can slow down for a corner like a real driver: brake with the left stick, press the clutch, blip the gas and change down, all at the same time.",
+		],
 	];
 	const views = {};
 
@@ -417,7 +430,7 @@
 		const manual = cfg.box === "manual" || cfg.box === "dogbox";
 		$("#o-auto").disabled = manual;
 		$("#o-auto").parentNode.title = manual
-			? "This gearbox only changes when you do. Fit a twin-clutch, automatic or CVT to let it shift."
+			? "This gearbox only changes when you do. Fit an automated manual, twin-clutch, automatic or CVT to let it shift."
 			: "";
 		const layout = ES.buildLayout(cfg.layout, cfg.bank);
 		const litres = ES.displacement(cfg, layout) * 1000;
@@ -683,6 +696,10 @@
 			1,
 		],
 		shift: null,
+		pad: [
+			"Controller found. Scroll down to the Controller window to see what every button does, and to set how it feels.",
+			60,
+		],
 		grind: [
 			"That crunch is gear teeth hitting each other. The two shafts were turning at different speeds. Press the clutch fully before you change.",
 			6,
@@ -759,7 +776,7 @@
 	const LESSONS = [
 		[
 			"Start it",
-			"Press START (or the I key). The electric starter turns the crank until the engine can feed itself.",
+			"Press START (or the I key). The electric starter turns the crank until the engine can feed itself. Listen: it slows down each time a cylinder squeezes its air.",
 			s => s.running && !lesson.cold,
 		],
 		[
@@ -935,26 +952,7 @@
 		move("gas", keysDown.has("KeyF") ? 0.16 : 0.4, 0.12);
 		move("brake", 0.22, 0.1);
 		move("clutch", 0.07, clutchUp());
-		const gamepad = navigator.getGamepads
-			? [...navigator.getGamepads()].find(q => q && q.connected && q.buttons.length > 7)
-			: null;
-		if (gamepad) {
-			fromGamepad.gas = gamepad.buttons[7].value;
-			fromGamepad.brake = gamepad.buttons[6].value;
-			fromGamepad.clutch = gamepad.buttons[4].value;
-			const onPress = (i, f) => {
-				const p = gamepad.buttons[i].pressed;
-				if (p && !fromGamepad["b" + i]) {
-					f();
-				}
-				fromGamepad["b" + i] = p;
-			};
-			onPress(0, shiftUp);
-			onPress(2, () => send({ t: "gear", down: 1 }));
-			onPress(3, () => keyOn(true));
-		} else {
-			fromGamepad.gas = fromGamepad.brake = fromGamepad.clutch = 0;
-		}
+		fromGamepad = controller.update(dt, cfg, clutchUp());
 		let changed = false;
 		for (const k of ["gas", "brake", "clutch"]) {
 			const v = clamp(Math.max(fromKeys[k], fromTouch[k], fromGamepad[k]), 0, 1);
@@ -976,6 +974,196 @@
 		}
 	}
 	const pedalElements = {};
+
+	// --- Controller ------------------------------------------------------------------
+	// What its buttons can do.
+	const changeCar = step => {
+		const i = ES.PRESET_ORDER.indexOf(presetId);
+		load(ES.PRESET_ORDER[mod(i + step, ES.PRESET_ORDER.length)]);
+	};
+	const controller = new window.Controller(options, {
+		gearUp: () => shiftUp(),
+		gearDown: () => send({ t: "gear", down: 1 }),
+		pickGear: g => send({ t: "gear", g }),
+		neutral: () => send({ t: "gear", g: 0 }),
+		startStop: () => keyOn(true),
+		slowMotion: () => setScale(scale === 1 ? 0.05 : 1),
+		zoom: () => $("#tools-engine .w").click(),
+		nextCar: () => changeCar(1),
+		previousCar: () => changeCar(-1),
+		nextMic: () => {
+			const mic = $("#mic");
+			mic.selectedIndex = (mic.selectedIndex + 1) % mic.options.length;
+			mic.onchange();
+		},
+		showControls: () =>
+			$("#w-pad").scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" }),
+		dualsenseChanged: () => {
+			if (!controller.dualsense.connected && audio.place !== "computer") {
+				playSoundFrom("computer"); // unplugged
+			}
+			showControllerState();
+		},
+		changed: connected => {
+			document.body.classList.toggle("has-pad", connected);
+			$("#keys").hidden = connected;
+			$("#padkeys").hidden = !connected;
+			if (connected) {
+				say("pad");
+			}
+			showControllerState();
+		},
+	});
+	// Stop shaking when you look away.
+	document.addEventListener("visibilitychange", () => document.hidden && controller.quiet());
+	addEventListener("pagehide", () => controller.quiet());
+
+	// Settings under the picture of the controller.
+	function buildControllerWindow() {
+		views.pad = new window.ControllerView(new window.Pix($("#c-pad"), PIXEL_SIZE));
+		const rumble = el("input", {
+			type: "range",
+			id: "pad-rumble",
+			min: 0,
+			max: 1,
+			step: 0.05,
+			value: options.rumble,
+			on: {
+				input: () => {
+					options.rumble = +rumble.value;
+					store.set("opts", options);
+				},
+			},
+		});
+		const trigger = el("select", { id: "pad-trigger" });
+		[
+			["clutch", "Clutch"],
+			["brake", "Brake"],
+		].forEach(([v, n]) => trigger.append(el("option", { value: v, textContent: n })));
+		trigger.value = controller.clutchOnTrigger ? "clutch" : "brake";
+		trigger.onchange = () => {
+			options.leftPedal = trigger.value;
+			store.set("opts", options);
+			showControllerState();
+			trigger.blur();
+		};
+		const connect = el("button", {
+			className: "btn",
+			id: "pad-connect",
+			textContent: "Turn on adaptive triggers",
+			on: {
+				click: async () => {
+					try {
+						await controller.dualsense.connect(true);
+					} catch (e) {
+						$("#pad-note").textContent =
+							"Your browser could not open it. Close other programs that use the controller, such as Steam, and try again.";
+						return;
+					}
+					showControllerState();
+				},
+			},
+		});
+		const sound = el("select", { id: "pad-sound" });
+		[
+			["computer", "Computer"],
+			["controller", "Controller"],
+			["both", "Both"],
+		].forEach(([v, n]) => sound.append(el("option", { value: v, textContent: n })));
+		sound.onchange = () => {
+			sound.blur();
+			playSoundFrom(sound.value);
+		};
+		$("#w-pad .scr").append(
+			el(
+				"div",
+				{ className: "padset" },
+				el("label", {}, "Rumble", rumble),
+				el("label", {}, "Left trigger", trigger),
+				el("label", { id: "pad-sound-row" }, "Sound from", sound),
+				connect,
+				el("p", { id: "pad-note" }),
+				el("div", { className: "padhelp" }),
+			),
+		);
+	}
+
+	// Play the car from the computer, the controller's own speaker, or both.
+	async function playSoundFrom(place) {
+		let problem = "";
+		if (place !== "computer") {
+			$("#pad-note").textContent =
+				"Your browser may ask for the microphone. It only needs that to find the controller's speaker. Nothing is recorded.";
+		}
+		try {
+			if (!audio.ctx) {
+				await soundOn();
+			}
+			if (audio.ctx && !(await audio.playFrom(place))) {
+				problem = "The controller's speaker was not found. Is it connected with a cable?";
+			}
+		} catch (e) {
+			problem =
+				e.name === "NotAllowedError"
+					? "Without that permission the browser hides the controller's speaker."
+					: "The controller's speaker could not be opened.";
+		}
+		if (problem && audio.ctx && audio.place !== "computer") {
+			await audio.playFrom("computer");
+		}
+		controller.dualsense.setSpeaker(audio.place !== "computer");
+		$("#pad-sound").value = audio.place;
+		showControllerState();
+		if (problem) {
+			$("#pad-note").textContent = problem;
+		}
+	}
+
+	// Keep the button names, the hints and the DualSense button up to date.
+	function showControllerState() {
+		const n = controller.names;
+		const clutch = controller.clutchOnTrigger;
+		const hints = [
+			[n.rightTrigger, "gas", n.leftTrigger, clutch ? "clutch" : "brake"],
+			[n.rightBumper, "gear up", n.leftBumper, "down"],
+			["Left stick", clutch ? "brake" : "clutch"],
+			["Right stick", "gears"],
+			[n.south, clutch ? "brake" : "clutch", n.north, "start"],
+		];
+		$("#padkeys").replaceChildren(
+			...hints.flatMap(([a, does, b, does2]) => [
+				el("b", { textContent: a }),
+				" " + does + (b ? "  " : ""),
+				...(b ? [el("b", { textContent: b }), " " + does2] : []),
+				el("br"),
+			]),
+		);
+		// On small screens there is no room for that, so the list goes in the controller window.
+		const more = [
+			["Arrows left, right", "change car"],
+			["Arrow up", "zoom"],
+			["Arrow down", "slow motion"],
+			[n.east, "neutral"],
+			[n.west, "listen elsewhere"],
+		];
+		const pairs = [...hints, ...more].flatMap(([a, does, b, does2]) => (b ? [[a, does], [b, does2]] : [[a, does]]));
+		$(".padhelp").replaceChildren(
+			...pairs.map(([button, does]) => el("span", {}, el("b", { textContent: button }), " " + does)),
+		);
+		const isOn = controller.dualsense.connected;
+		const canTurnOn = controller.isDualSense && window.DualSense.supported && !isOn;
+		$("#pad-connect").hidden = !canTurnOn;
+		const canPlay = isOn && !controller.dualsense.wireless && window.AudioOut.canChoosePlace;
+		$("#pad-sound-row").hidden = !canPlay;
+		$("#pad-note").textContent = isOn
+			? "Adaptive triggers and shift lights are on." +
+				(controller.dualsense.wireless ? " To hear the car from the controller, use a USB cable." : "")
+			: canTurnOn
+				? "Your browser will ask you to pick the controller."
+				: controller.isDualSense
+					? "Adaptive triggers need Chrome or Edge on a computer."
+					: "";
+	}
 
 	// The pedals on screen: the lower you drag, the harder you press.
 	function buildPedals() {
@@ -1099,7 +1287,7 @@
 					views[k].set(m);
 				}
 			}
-			for (const k of ["pressureMap", "tempMap", "burntMap", "waves"]) {
+			for (const k of CYCLE_DATA) {
 				cycleData[k] = null;
 			}
 			if (selected >= m.lay.n) {
@@ -1145,11 +1333,11 @@
 		snapshot = message;
 		snapshot.at = now;
 		Object.assign(state, message);
+		controller.news(message, built);
 		if (message.pressureMap) {
-			cycleData.pressureMap = message.pressureMap;
-			cycleData.tempMap = message.tempMap;
-			cycleData.burntMap = message.burntMap;
-			cycleData.waves = message.waves;
+			for (const k of CYCLE_DATA) {
+				cycleData[k] = message[k];
+			}
 		}
 		state.brake = pedalsNow.brake;
 		for (const e of message.events) {
@@ -1288,8 +1476,16 @@
 				cycle,
 			);
 		}
+		// The slowed-down picture stops somewhere else than the real crank. So once the engine
+		// stands still, let it glide to the right place, the short way round.
+		const stopped = Math.abs(state.speed) < 1;
+		if (stopped && strobe) {
+			const away = mod(state.crankAngle - shownAngle + cycle / 2, cycle) - cycle / 2;
+			shownAngle = mod(shownAngle + away * (1 - Math.exp(-dt / 0.2)), cycle);
+		}
 		const view = Object.assign({}, state, cycleData, {
 			crankAngle: shownAngle,
+			gasIsStill: stopped && !strobe, // turning a stopped engine by hand
 			selected: selected,
 			frame: frames,
 			timeScale: scale,
@@ -1323,6 +1519,12 @@
 			v.p.fit();
 			v.draw(view, dt);
 			v.p.show();
+		}
+		controller.play(dt, cfg);
+		if (controller.pad && inView(views.pad.p.c)) {
+			views.pad.p.fit();
+			views.pad.draw(controller, cfg);
+			views.pad.p.show();
 		}
 		for (const k of ["dials", "shift"]) {
 			views[k].p.fit();
@@ -1393,6 +1595,7 @@
 	// --- Start up ------------------------------------------------------------------
 	buildWindows();
 	buildPedals();
+	buildControllerWindow();
 	const ps = $("#preset");
 	for (const [heading, ids] of ES.PRESET_GROUPS) {
 		const options = ids.map(id => el("option", { value: id, textContent: ES.PRESETS[id].name }));
@@ -1536,6 +1739,7 @@
 		send,
 		views,
 		audio,
+		controller,
 		load,
 		setScale,
 		get cfg() {
