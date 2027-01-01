@@ -19,6 +19,7 @@ This is a just-for-fun project where I learn by building. It's part handwritten,
 | [Cloth](cloth/) | Pull, cut and tear a sheet of fabric made of points and little sticks. |
 | [Double pendulum](double-pendulum/) | A rainbow of pendulums start a hair apart, swing together, then fly apart. Set the starting angles and how far apart they start. |
 | [Drawing with circles](circles/) | Draw any shape, and a chain of spinning circles draws it back. A Fourier transform you can play with. |
+| [Pixel engine lab](pixel-engine-lab/) | Pick one of 33 cars and bikes, drive it, and change almost any part of its engine. The sound comes from simulated exhaust gas, not recordings. Made with AI: built by Claude Opus 5.6. |
 
 ## Running it locally
 
@@ -46,6 +47,7 @@ chaos-game/
 cloth/
 double-pendulum/
 circles/
+pixel-engine-lab/
 ```
 
 Each quirk folder stands on its own. It has its own `index.html` and its own styles and scripts, and it doesn't depend on or link to anything outside its folder. The `preview.webp` inside is only for the home page.
@@ -70,4 +72,4 @@ A few rules keep things easy to read:
 
 The code is dedicated to the public domain under [CC0 1.0](LICENSE). Do whatever you like with it.
 
-The fonts in `fonts/` (Asap and Courier Prime) keep their own [SIL Open Font License](fonts/).
+The fonts in `fonts/` (Asap and Courier Prime) keep their own [SIL Open Font License](fonts/). So do the two in [`pixel-engine-lab/fonts/`](pixel-engine-lab/fonts/) (Pixelify Sans and VT323).

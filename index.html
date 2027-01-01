@@ -343,6 +343,44 @@
           </div>
         </article>
 
+        <article class="quirk">
+          <div class="card-head"><span class="index">10</span><span>Simulation, made with AI</span></div>
+          <div class="quirk-main">
+            <a class="quirk-shot" href="pixel-engine-lab/" tabindex="-1">
+              <img src="pixel-engine-lab/preview.webp" width="1100" height="688" alt="A pixel-art Porsche flat-six engine cut open with glowing cylinders, next to a mint green 911 driving into a sunset, a gearbox, and a dashboard with pedals and a rev counter">
+            </a>
+            <div class="quirk-intro">
+              <h3>Pixel engine lab</h3>
+              <p class="subtitle">Cut open, running, and yours to change</p>
+              <p>Pick a Porsche, a Hellcat or a Harley, work the pedals, and watch what happens inside the engine. Nothing is recorded: the sound comes out of the simulated exhaust. Then open the garage and change almost any part. Built by Claude Opus 5.6.</p>
+              <div class="quirk-actions">
+                <a class="button play" href="pixel-engine-lab/">Play →</a>
+                <button type="button" class="button more-toggle" aria-expanded="false" aria-controls="engine-more">Read more</button>
+              </div>
+            </div>
+          </div>
+          <div class="quirk-more" id="engine-more" hidden>
+            <div>
+              <p><strong>This one was made with AI.</strong> I saw an engine simulation online and wanted to see if AI could recreate something like it in a really cool way. So I asked Claude Opus 5.6, and this is what it came up with. I had the idea and steered, and it wrote the code.</p>
+              <p>The best part is the sound. There isn't a single audio file in it. Every bang pushes a wave of gas down the exhaust pipes, and what comes out of the tailpipe is what you hear. That's why a big V8 burbles, a V10 screams and a single cylinder goes thump, thump, thump. Nobody typed those sounds in. You can listen from behind the car, under the bonnet, from the driver's seat or beside the track.</p>
+              <p>You can also change nearly everything. There are 33 cars and bikes to start from, each with its own engine and its own pixel-art look: a Ferrari F40, a McLaren F1, a Countach, even a VW Beetle. I love Porsches, so there are six of them, from the 1973 Carrera RS to the V10 Carrera GT. There's also a rotary with no pistons, and a hot rod with an aircraft engine that has no business being in a car. The garage has more than 50 settings, each explained in plain words: cylinders, valves, exhaust, turbo, gearbox, tyres, even the hill you're on. Made something good? Copy its build code and send it to a friend.</p>
+              <p>You don't need to know anything about cars. Driving lessons take you from starting the engine to working the clutch yourself, the ? on each window tells you what you're looking at, and when something goes wrong, it says why. Try this: set time to 1/20 and floor it. The sound slows down too, so you can hear every single bang.</p>
+            </div>
+            <div class="under-hood">
+              <p class="hood-label">Under the hood</p>
+              <p>One simulation makes both the picture and the sound. It takes 48,000 steps every second, one for each sample your speakers play. In each step:</p>
+              <ol class="rules">
+                <li><strong>Cylinders</strong> Work out the pressure and heat of the gas in every cylinder as it's sucked in, squeezed, burned and blown out.</li>
+                <li><strong>Pipes</strong> Move the pressure waves along the intake and exhaust. They bounce back at every joint, and can help or hurt the next bang.</li>
+                <li><strong>Crank to road</strong> Each bang turns the crankshaft, which turns the clutch, the gears, the tyres and finally the car. The clutch and the tyres can slip, like real ones.</li>
+                <li><strong>Listen</strong> How quickly the gas leaving the tailpipe speeds up and slows down is the sound.</li>
+              </ol>
+              <p><strong>How accurate is it?</strong> Twenty-nine of the engines follow real ones, and all of them land within 5% of the real power. That's partly because they were tuned to match, but what happens when you change a part comes from the physics. Most also reach 100 km/h within about half a second of the real car. A test adds up every bit of energy in the fuel and checks that none goes missing.</p>
+              <p>It does cut corners. Each cylinder is one well-mixed pocket of gas, the car only drives straight, and smaller noises like gear whine and tyre squeal follow simple rules.</p>
+            </div>
+          </div>
+        </article>
+
       </div>
     </main>
   </div>
@@ -352,8 +390,8 @@
   <div class="marquee-wrap" aria-hidden="true">
   <div class="marquee">
     <div class="marquee-track">
-      <span>Flock simulation</span><span>*</span><span>ASCII video</span><span>*</span><span>Game of Life</span><span>*</span><span>Rain</span><span>*</span><span>Falling sand</span><span>*</span><span>Chaos game</span><span>*</span><span>Cloth</span><span>*</span><span>Double pendulum</span><span>*</span><span>Drawing with circles</span><span>*</span><span>Simulations</span><span>*</span><span>Toys</span><span>*</span><span>Tools</span><span>*</span><span>View source</span><span>*</span>
-      <span>Flock simulation</span><span>*</span><span>ASCII video</span><span>*</span><span>Game of Life</span><span>*</span><span>Rain</span><span>*</span><span>Falling sand</span><span>*</span><span>Chaos game</span><span>*</span><span>Cloth</span><span>*</span><span>Double pendulum</span><span>*</span><span>Drawing with circles</span><span>*</span><span>Simulations</span><span>*</span><span>Toys</span><span>*</span><span>Tools</span><span>*</span><span>View source</span><span>*</span>
+      <span>Flock simulation</span><span>*</span><span>ASCII video</span><span>*</span><span>Game of Life</span><span>*</span><span>Rain</span><span>*</span><span>Falling sand</span><span>*</span><span>Chaos game</span><span>*</span><span>Cloth</span><span>*</span><span>Double pendulum</span><span>*</span><span>Drawing with circles</span><span>*</span><span>Pixel engine lab</span><span>*</span><span>Simulations</span><span>*</span><span>Toys</span><span>*</span><span>Tools</span><span>*</span><span>View source</span><span>*</span>
+      <span>Flock simulation</span><span>*</span><span>ASCII video</span><span>*</span><span>Game of Life</span><span>*</span><span>Rain</span><span>*</span><span>Falling sand</span><span>*</span><span>Chaos game</span><span>*</span><span>Cloth</span><span>*</span><span>Double pendulum</span><span>*</span><span>Drawing with circles</span><span>*</span><span>Pixel engine lab</span><span>*</span><span>Simulations</span><span>*</span><span>Toys</span><span>*</span><span>Tools</span><span>*</span><span>View source</span><span>*</span>
     </div>
   </div>
   </div>
